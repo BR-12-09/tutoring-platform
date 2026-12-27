@@ -1,6 +1,6 @@
 from sqlalchemy import Column, String, Integer, ForeignKey, DateTime
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 
 from app.database import BaseSQL
@@ -14,7 +14,7 @@ class Review(BaseSQL):
 
     rating = Column(Integer, nullable=False)  # 1..5
     comment = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
 
     tutor = relationship("User", foreign_keys=[tutor_id])
     student = relationship("User", foreign_keys=[student_id])

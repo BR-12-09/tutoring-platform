@@ -1,5 +1,5 @@
 from enum import Enum
-from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
 class RegisterRole(str, Enum):
     student = "student"
@@ -31,6 +31,7 @@ class Register(BaseModel):
     first_name: str
     last_name: str
     role: RegisterRole
+    postal_code: str | None = Field(default=None, pattern=r"^[0-9]{5}$")
 
     # Nettoyage/validation stricte
     @field_validator("password")
@@ -56,8 +57,10 @@ class AuthToken(BaseModel):
 
 class Me(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+    department: str | None = None
     id: str
     first_name: str
     last_name: str
     email: EmailStr
     role: RegisterRole
+    postal_code: str | None = Field(default=None, pattern=r"^[0-9]{5}$")

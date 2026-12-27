@@ -14,6 +14,7 @@ def get_offers_by_department(db: Session, department: str, limit: int = 3) -> li
                .join(User, Offer.tutor_id == User.id)\
                .filter(User.role == UserRole.tutor)\
                .filter(User.department == department)\
+               .order_by(Offer.subject, Offer.id)\
                .limit(limit)\
                .all()
     

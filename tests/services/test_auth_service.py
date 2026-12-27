@@ -24,15 +24,15 @@ def test_encode_decode_jwt_roundtrip():
 def test_generate_access_token_ok(db_session):
     u = User(first_name="A", last_name="B", email="a@b.c", role=UserRole.student, hashed_password=hash_password("pw"))
     db_session.add(u); db_session.commit()
-    token = generate_access_token(db_session, "a@b.c", "pw")
+    token = generate_access_token(db_session, email="a@b.c", password="pw")
     assert isinstance(token, str)
 
 def test_generate_access_token_user_not_found(db_session):
     with pytest.raises(UserNotFound):
-        generate_access_token(db_session, "no@no.no", "pw")
+        generate_access_token(db_session, email="no@no.no", password="pw")
 
 def test_generate_access_token_bad_password(db_session):
     u = User(first_name="A", last_name="B", email="x@y.z", role=UserRole.student, hashed_password=hash_password("pw"))
     db_session.add(u); db_session.commit()
     with pytest.raises(IncorrectPassword):
-        generate_access_token(db_session, "x@y.z", "wrong")
+        generate_access_token(db_session, email="x@y.z", password="wrong")

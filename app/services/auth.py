@@ -2,7 +2,10 @@ import base64
 import hashlib
 import hmac
 import os
-from typing import Optional
+import secrets
+from datetime import datetime, timedelta, timezone
+from app.services.geo_service import postal_code_to_department
+from sqlalchemy.exc import IntegrityError
 
 import jwt
 from fastapi import HTTPException
@@ -11,8 +14,8 @@ from sqlalchemy.orm import Session
 from app.models.user import User, UserRole
 from app.exceptions.user import UserAlreadyExists, UserNotFound, IncorrectPassword
 
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "should-be-an-environment-variable")
-JWT_SECRET_ALGORITHM = os.getenv("JWT_SECRET_ALGORITHM", "HS256")
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(48)
+JWT_SECRET_ALGORITHM = "HS256"
 
 # ---- Password hashing (PBKDF2-HMAC-SHA256) ----
 
@@ -24,7 +27,8 @@ def hash_password(password: str, iterations: int = 600_000) -> str:
 def check_password(password: str, stored_hash: str) -> bool:
     try:
         algorithm, iterations, salt_b64, hash_b64 = stored_hash.split("$")
-        assert algorithm == "pbkdf2_sha256"
+        if algorithm != "pbkdf2_sha256":
+            raise ValueError("Unexpected password format")
     except Exception:
         raise ValueError("Invalid hash format")
     iterations = int(iterations)
@@ -36,23 +40,15 @@ def check_password(password: str, stored_hash: str) -> bool:
 # ---- JWT ----
 
 def _encode_jwt(user_id: str) -> str:
-    return jwt.encode({"user_id": user_id}, JWT_SECRET_KEY, algorithm=JWT_SECRET_ALGORITHM)
+    return jwt.encode({"user_id": user_id, "exp": datetime.now(timezone.utc) + timedelta(hours=8)}, JWT_SECRET_KEY, algorithm=JWT_SECRET_ALGORITHM)
 
 def decode_jwt(token: str) -> dict:
     try:
-        return jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_SECRET_ALGORITHM])
+        return jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_SECRET_ALGORITHM], options={"require": ["exp", "user_id"]})
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError as err:
         raise HTTPException(status_code=401, detail=f"Invalid token: '{err}'")
-
-# def generate_access_token(db: Session, email: str, password: str) -> str:
-#     user: Optional[User] = db.query(User).filter(User.email == email).first()
-#     if not user or not user.hashed_password:
-#         raise UserNotFound("User not found")
-#     if not check_password(password, user.hashed_password):
-#         raise IncorrectPassword("Incorrect password")
-#     return _encode_jwt(user.id)
 
 def create_user_with_password(
     db: Session,
@@ -61,7 +57,8 @@ def create_user_with_password(
     password: str,
     first_name: str,
     last_name: str,
-    role: str
+    role: str,
+    postal_code: str | None = None,
 ) -> User:
     # normalisation
     email_norm = email.strip().lower()
@@ -87,10 +84,16 @@ def create_user_with_password(
         first_name=first_name,
         last_name=last_name,
         role=UserRole(role),
+        postal_code=postal_code,
+        department=postal_code_to_department(postal_code),
         hashed_password=hash_password(pwd),
     )
     db.add(u)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise UserAlreadyExists("User already exists") from exc
     db.refresh(u)
     return u
 

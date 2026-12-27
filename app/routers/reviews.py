@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from datetime import datetime, timezone
 
 from app.database import get_db
 from app.routers.utils import get_user_id
 from app.models.user import User, UserRole
 from app.models.review import Review
+from app.models.booking import Booking, BookingStatus
+from app.models.offer import Offer
 from app.serializers.review import ReviewIn, ReviewOut
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
@@ -24,8 +27,22 @@ def create_review_for_tutor(tutor_id: str, payload: ReviewIn, db: Session = Depe
     tutor = _get_user(db, tutor_id)
     if tutor.role != UserRole.tutor:
         raise HTTPException(400, "Target user is not a tutor")
-    rev = Review(tutor_id=tutor.id, student_id=me.id, rating=payload.rating, comment=payload.comment)
-    db.add(rev); db.commit(); db.refresh(rev)
+    accepted = (db.query(Booking).join(Offer)
+                .filter(Booking.student_id == me.id, Offer.tutor_id == tutor.id,
+                        Booking.status == BookingStatus.ACCEPTED).first())
+    if not accepted:
+        raise HTTPException(403, "Une réservation acceptée est nécessaire pour laisser un avis.")
+    # One current opinion per student and tutor, even after several lessons.
+    db.query(User.id).filter_by(id=me.id).with_for_update().one()
+    rev = db.query(Review).filter_by(student_id=me.id, tutor_id=tutor.id).first()
+    if rev is None:
+        rev = Review(tutor_id=tutor.id, student_id=me.id)
+        db.add(rev)
+    rev.rating = payload.rating
+    rev.comment = payload.comment
+    rev.created_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.commit()
+    db.refresh(rev)
     return rev
 
 @router.get("/of-tutor/{tutor_id}", response_model=list[ReviewOut])

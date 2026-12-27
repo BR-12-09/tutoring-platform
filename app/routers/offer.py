@@ -6,9 +6,7 @@ from app.models.user import User, UserRole
 from app.serializers.offer import OfferCreate, OfferOut
 from app.routers.utils import get_user_id
 from app.routers.utils import verify_authorization_header
-from app.services.user import get_user_by_id
 from app.services.offer import get_offers_by_department
-from app.services.geo_service import postal_code_to_department
 
 
 offer_router = APIRouter(prefix="/offers", tags=["offers"])
@@ -36,7 +34,7 @@ def list_offers(q: str | None = Query(None, description="search by subject"),
     query = db.query(Offer)
     if q:
         query = query.filter(Offer.subject.ilike(f"%{q}%"))
-    return query.all()
+    return query.order_by(Offer.subject, Offer.id).all()
 
 @offer_router.get("/by-tutor/{tutor_id}", response_model=list[OfferOut])
 def list_offers_by_tutor(tutor_id: str, db: Session = Depends(get_db)):
@@ -57,9 +55,8 @@ def get_recommended_offers(
     Nécessite une authentification.
     """
     # Récupérer l'utilisateur connecté
-    try:
-        user = get_user_by_id(user_id=user_id, db=db)
-    except:
+    user = db.get(User, user_id)
+    if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     
     # Vérifier que l'utilisateur a un département
@@ -73,4 +70,3 @@ def get_recommended_offers(
     offers = get_offers_by_department(db=db, department=user.department, limit=limit)
     
     return offers
-

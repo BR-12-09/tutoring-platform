@@ -1,36 +1,44 @@
-from fastapi import APIRouter, Depends, HTTPException
+"""Public names for the course cards. Account details stay with their owner."""
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.exceptions.user import UserNotFound, UserAlreadyExists
-from app.services import user as user_service
-from app.serializers.user import User as SerializersUser, UserOutput, UserPublic # pour les réponses (optionnel)
+from app.models.user import User
+from app.routers.utils import get_user_id
+from app.serializers.user import UserOutput, UserPublic
 
-user_router = APIRouter(prefix="/users")
+user_router = APIRouter(prefix="/users", tags=["users"])
 
-@user_router.post("/", tags=["users"], response_model=UserOutput)
-async def create_user(user: SerializersUser, db: Session = Depends(get_db)):
+
+def _get(db, user_id):
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(404, "User not found")
+    return user
+
+
+@user_router.get("/", response_model=list[UserOutput])
+def own_user(db: Session = Depends(get_db), me: str = Depends(get_user_id)):
+    return [_get(db, me)]
+
+
+@user_router.get("/{user_id}", response_model=UserPublic)
+def get_user_public_by_id(user_id: str, db: Session = Depends(get_db), me: str = Depends(get_user_id)):
+    return _get(db, user_id)
+
+
+@user_router.delete("/{user_id}", status_code=204)
+def delete_user_by_id(user_id: str, db: Session = Depends(get_db), me: str = Depends(get_user_id)):
+    if user_id != me:
+        raise HTTPException(403, "Only your own account can be deleted")
+    user = _get(db, me)
+    if user.offers or user.tutor_profile:
+        raise HTTPException(409, "Account has associated records")
     try:
-        return user_service.create_user(user=user, db=db)
-    except UserAlreadyExists:
-        raise HTTPException(status_code=409, detail="User already exists")
-
-@user_router.get("/", tags=["users"], response_model=list[UserOutput])
-async def get_all_users(db: Session = Depends(get_db)):
-    return user_service.get_all_users(db=db)
-    
-@user_router.get("/{user_id}", tags=["users"], response_model=UserPublic)
-async def get_user_public_by_id(user_id: str, db: Session = Depends(get_db)):
-    try:
-        u = user_service.get_user_by_id(user_id=user_id, db=db)
-        # Pydantic filtrera aux champs de UserPublic (first_name, last_name, email, role)
-        return u
-    except UserNotFound:
-        raise HTTPException(status_code=404, detail="User not found")
-
-@user_router.delete("/{user_id}", tags=["users"])
-async def delete_user_by_id(user_id: str, db: Session = Depends(get_db)):
-    try:
-        return user_service.delete_user(user_id=user_id, db=db)
-    except UserNotFound:
-        raise HTTPException(status_code=404, detail="User not found")
+        db.delete(user)
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "Account has associated records") from exc
+    return Response(status_code=204)

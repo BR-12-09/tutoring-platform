@@ -1,150 +1,66 @@
-# SuperProf — Mini Plateforme (FastAPI + Postgres + Frontend statique)
+# Tutoring Platform
 
-Projet de démonstration inspiré de Superprof : gestion d’offres de cours (tuteurs), réservations (étudiants), créneaux horaires, profils tuteurs, avis & notes, et mini-frontend statique.
+A full-stack course project at ESIEE Paris. Students can compare tutoring offers, request a time slot and review a tutor after a booking is accepted. Tutors manage their availability, incoming requests and profiles. The interface is in French.
 
-## Choix du sujet
-Aujourd’hui, malgré la large visibilité offerte par les réseaux sociaux, il demeure difficile de trouver un professeur ou un coach. En effet, certaines plateformes comme Superprof possèdent quasiment le monopole des annonces dans ce domaine. En contrepartie de la mise en relation qu’elles proposent, ces plateformes exigent un paiement pour pouvoir contacter un enseignant. Afin de remédier à cette situation, nous souhaitons créer une application qui permette de mettre gratuitement en relation élèves et professeurs, afin de lutter contre la précarité et de favoriser l’accès à l’apprentissage pour tous.
+**[Try the offline demo](docs/demo.html)** · Open the file on GitHub, click **Download raw file**, then open the downloaded HTML in a browser. It contains six courses and four fictional accounts. The demo simulates the API in memory and resets on reload.
 
+1. As **Élève · Bob**, search for Python, select **Créneaux** and book a time.
+2. Switch to **Tuteur · Alice** in the top menu and accept the request.
+3. Switch back to Bob and open **Mes réservations** to leave a review.
 
-## Pile technique
-- API : FastAPI, SQLAlchemy, Pydantic, JWT
-- DB : PostgreSQL
-- Frontend : `frontend/index.html` (HTML/CSS/JS vanilla)
-- Conteneurs : Docker + docker-compose
-- Tests : pytest
+![The French student catalogue with subject, hourly rate and department filters](docs/catalogue.png)
 
----
+## How bookings work
 
-## Démarrage rapide
+The live application uses a vanilla JavaScript frontend, a **FastAPI** service with **Pydantic** schemas and **SQLAlchemy** models backed by **PostgreSQL 16**.
 
-Pré-requis : Docker et docker-compose installés.
+- Students can request a class with a published time slot or agree on a time later. A request starts as `PENDING`.
+- For a specific slot, the API locks the PostgreSQL row and saves both the booking and its link to the slot in one transaction. When two students request the same slot concurrently, one receives HTTP 201 and the other HTTP 409.
+- The tutor who owns the offer can accept or reject a pending booking. Rejection releases the slot. The browser displays times in the viewer’s local time zone.
+- An accepted booking lets the student review that tutor. A later review from the same student updates their previous rating.
 
-1) Arrêter et nettoyer l’environnement (volumes compris) → commande : `docker compose down -v`  
-2) Rebuild des images → commande : `docker compose build --no-cache`  
-3) Lancer les services → commande : `docker compose up -d`  
-4) Seed (tables + données démo) → commande : `docker compose exec api python scripts/seed.py --reset`
+![Tutor side of a Python lesson request](docs/requests.png)
 
-Accès :  
-- API : http://localhost:5001/  
-- DB : Postgres (port 5432 *dans* le réseau Docker)  
-- Frontend : http://localhost:8080/
+## Run the full application locally
 
----
+With Docker and Docker Compose v2 running, open a terminal in the project root and run the following command.
 
-## Comptes démo (seed)
+```bash
+docker compose up --build
+```
 
-- Tuteur : `alice.tutor@example.com` / `pass`  
-- Étudiant : `bob.student@example.com` / `pass`
+Open [the web interface](http://127.0.0.1:8080/) or [the interactive API documentation](http://127.0.0.1:5001/docs). The API waits for PostgreSQL, creates the tables and seeds an empty database. The sample includes three tutors, one student and two upcoming slots for each of the six offers. Restarting the stack preserves existing data. If sample slots have passed, sign in as the tutor to publish new ones.
 
----
+The welcome screen has shortcuts for Bob and Alice. To test the other accounts, sign in using the sample password `pass`. These accounts are for local testing only.
 
-## Structure du projet
+| Role | Email | Courses |
+| --- | --- | --- |
+| Student | bob.student@example.com | All subjects |
+| Tutor | alice.tutor@example.com | Mathematics, Python, SQL |
+| Tutor | noe.tutor@example.com | English, Physics |
+| Tutor | ines.tutor@example.com | Spanish |
 
-- `app/`
-  - `main.py`, `database.py`
-  - `models/` : `user.py`, `offer.py`, `booking.py`, `timeslot.py`, `tutor_profile.py`, `review.py`
-  - `routers/` : `auth.py`, `offers.py`, `bookings.py`, `timeslots.py`, `tutors.py`, `reviews.py` , `users.py` 
-  - `serializers/`, `services/`, etc.
-- `scripts/seed.py`
-- `frontend/index.html`
-- `tests/`
-    - `routers/` : `test_auth.py`, `test_offers_bookings.py`
-    - `services/` : `test_auth_services.py`
-    - `conftest.py`
-- `docker-compose.yml`
-- `README.md`
+Use `docker compose down` to stop the stack. The named database volume is retained. This revision uses a separate volume to leave older course data untouched.
 
----
+## Search and recommendations
 
-## Fonctionnalités
+The catalogue filters by subject, price and the signed-in user’s department. The API also supports `GET /search/tutors?postal_code=75011` and authenticated `GET /offers/recommendations`. The latter returns up to three local offers by default. Both use a postal-code prefix heuristic. This is an approximate department match, with no distance calculation or machine learning.
 
-- Auth JWT (inscription + login e-mail/mot de passe, endpoint `/auth/me`)
-- Tuteurs : créer/voir ses offres, publier des créneaux
-- Étudiants : lister les offres, réserver un cours ou un créneau précis
-- Réservations : PENDING / ACCEPTED / REJECTED, vues tuteur & étudiant
-- Profils tuteurs : ville, années d’expérience, langues, bio (CRUD pour le tuteur connecté)
-- Avis & notes : laisser un avis (après acceptation), résumé des notes d’un tuteur
-- Mini-frontend
-- Recommendations d'offres basées sur la localisation des utilisateurs et tuteurs (non implémenté sur le front-end)
+## Tests and development
 
----
+Run the tests in a running Compose stack with `docker compose exec api python -m pytest -q`. Or use Python 3.12 from a virtual environment in the project root.
 
-## Lancer les tests
+```bash
+python -m pip install -r requirements.txt
+python -m pytest -q
+```
 
-- Commande : `docker compose exec api pytest -q`
+The test suite uses isolated SQLite databases and checks authentication, roles, profile updates, recommendations, scheduling, reviews and the exported preview. PostgreSQL row locking requires a separate integration check with concurrent requests.
 
----
+After changing the frontend, [sample data](scripts/sample.json) or [offline simulation](scripts/preview.js), run `python -m scripts.export_demo` to rebuild the HTML file before testing.
 
-## Endpoints principaux
+## Scope and configuration
 
-Auth
-- `POST /auth/register` → body : `{ first_name, last_name, email, password, role }`
-- `POST /auth/token` → body : `{ email, password }` → renvoie `{ access_token }`
-- `GET /auth/me` → infos utilisateur courant
+This is a local academic prototype inspired by Superprof. It has no affiliation with Superprof. There is no payment or messaging service.
 
-Offres & Créneaux
-- `GET /offers/` → liste (filtrage/tri gérés côté front dans cette démo)
-- `GET /offers/mine` → offres du tuteur connecté
-- `POST /offers/` → créer une offre (tuteur)
-- `POST /timeslots/` → publier un créneau (tuteur)
-- `GET /timeslots/of-offer/{offer_id}` → créneaux d’une offre
-- `GET /offers/recommendations` -> liste de 3 offres recommendées sur la base de la localisation (département commun)
-
-Bookings (réservations)
-- `POST /bookings/` → body : `{ offer_id, [timeslot_id] }`
-- `POST /bookings/slot/{timeslot_id}` → si la route dédiée est activée
-- `GET /bookings/list/mine` → réservations de l’étudiant connecté
-- `GET /bookings/list/on-my-offers` → réservations reçues par le tuteur
-- `POST /bookings/{booking_id}/ACCEPT` et `POST /bookings/{booking_id}/REJECT` → décision du tuteur
-
-Profils tuteurs
-- `GET /tutors/me/profile` → récupère (créé à la volée si absent)
-- `PUT /tutors/me/profile` → met à jour (ville, années, langues[], bio)
-- `GET /tutors/{tutor_id}/profile` → public
-
-Avis / Notes
-- `POST /reviews/for/{tutor_id}` → body : `{ rating: 1..5, comment?: str }`
-- `GET /reviews/of-tutor/{tutor_id}` → liste d’avis
-- `GET /reviews/of-tutor/{tutor_id}/summary` → `{ rating_count, rating_avg }`
-
-Utilisateurs
-- `GET /users/` → `{ first_name, last_name, email, role, postal_code, departement }`
-- `GET /users/{id}` → `{ first_name, last_name, email, role, postal_code, departement }`
-- `POST /users/` -> `{first_name, last_name, email, role, postal_code }`
-- `DELETE /users/{id}` -> supprime un utilisateur
-
-Search
-- `GET /search/tutors/` -> recherche et renvoie les tuteurs d'un département
----
-
-## Frontend
-
-Le fichier `frontend/index.html` fournit une UI de démonstration :
-- Accueil : création/connexion Tuteur ou Étudiant (redirigé selon le rôle)
-- Tuteur :
-  - Mes offres (+ création)
-  - Publication de créneaux
-  - Réservations reçues (accepter/rejeter) avec affichage du créneau réservé
-  - Mon profil (ville, années d’expérience, langues, bio)
-  - Avis reçus (+ note moyenne)
-- Étudiant :
-  - Liste des offres (recherche, fourchette de prix, tri)
-  - Réservation d’un cours ou d’un créneau précis
-  - Mes réservations (+ dépôt d’avis si ACCEPTED)
-
----
-
-## Dépannage
-
-- 401 Unauthorized : token absent/expiré → il faut se reconnecter.
-- 404 Not Found : vérifie la route exacte. Si `POST /bookings/slot/{timeslot_id}` n’existe pas, il faut utiliser `POST /bookings` avec `timeslot_id`.
-- 422 Unprocessable Entity :
-  - Profils tuteurs : `languages` doit être un tableau de chaînes (le front convertit “fr, en” → `["fr","en"]`).
-  - Créneaux : `start_utc < end_utc`, format ISO 8601 (UTC).
-- CORS / ports : le front appelle l’API sur `http://localhost:5001`.
-
-## Pistes d'améliorations possibles 
-Il aurait été intéressant d'implémenter un système de réservation avec un calendrier intégré, un dashboard pour les tuteurs et la vue des cours à venir afin de rendre le tout plus facile d'utilisation. De plus, un système de paiement aurait été idéal puisque dans les faits, les cours sont payants. Enfin, une messagerie interne aurait été plus que judicieuse dans le cadre de cec projet.
-
-## Difficultés rencontrées
-Quelques difficultés à rester bien organisé dans un projet contenant de nombreuses api et méthodes et il peut être très vite arrivé de se perdre lorsqu'il s'agit de mettre à jour des implémentations au cours du projet à plusieurs reprises. Certaines idées viennent en cours de route et cela peut demander de revoir certains blocs de code assez conséquents. Le projet est aussi plutôt challengeant d'un point de vue technique. Quelques problème au niveau des tests aussi sur l'access token...
+The Compose configuration binds the web and API ports to loopback. PostgreSQL stays on the Compose network. By default, the API creates a session signing key on startup, so a restart invalidates existing sessions. For optional local overrides, put `TUTORING_JWT_KEY` and `TUTORING_DB_PASSWORD` in an untracked `.env.local` file before first startup and use `docker compose --env-file .env.local up --build`. Keep the tracked `.env` file empty of credentials. Use only fictional data in this demo.

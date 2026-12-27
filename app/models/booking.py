@@ -19,3 +19,8 @@ class Booking(BaseSQL):
 
     offer = relationship("Offer")
     student = relationship("User")
+    timeslot = relationship("Timeslot", uselist=False, lazy="selectin")
+
+    @property
+    def timeslot_id(self):
+        return self.timeslot.id if self.timeslot else None

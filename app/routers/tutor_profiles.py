@@ -40,11 +40,9 @@ def upsert_my_profile(payload: TutorProfileIn, db: Session = Depends(get_db), us
         db.commit()
         db.refresh(prof)
 
-    data = payload.model_dump(exclude_unset=True)  # <<--- important en Pydantic v2
-
-    # Normalisation côté serveur au cas où le front envoie "fr,en" en string
-    if "languages" in data and isinstance(data["languages"], str):
-        data["languages"] = [s.strip() for s in data["languages"].split(",") if s.strip()]
+    data = payload.model_dump(exclude_unset=True)
+    if data.get("languages") is not None:
+        data["languages"] = ",".join(data["languages"])
 
     for k, v in data.items():
         setattr(prof, k, v)

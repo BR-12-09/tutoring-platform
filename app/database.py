@@ -1,26 +1,22 @@
+"""PostgreSQL connection for Compose or a local server. Tests override get_db."""
 import os
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base   
+from sqlalchemy import URL, create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-POSTGRES_USER = os.environ.get("POSTGRES_USER")
-POSTGRES_PASSWORD = os.environ.get("POSTGRES_PASSWORD")
-POSTGRES_DB = os.environ.get("POSTGRES_DB")
-
-
-SQLALCHEMY_DATABASE_URL = (
-    f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@db:5432/{POSTGRES_DB}"
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL") or URL.create(
+    "postgresql+psycopg2",
+    username=os.getenv("POSTGRES_USER", "tutoring"),
+    password=os.getenv("POSTGRES_PASSWORD"),
+    host=os.getenv("POSTGRES_HOST", "127.0.0.1"),
+    port=int(os.getenv("POSTGRES_PORT", "5432")),
+    database=os.getenv("POSTGRES_DB", "tutoring"),
 )
-
 engine = create_engine(SQLALCHEMY_DATABASE_URL, pool_pre_ping=True)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
+SessionLocal = sessionmaker(autoflush=False, bind=engine)
 BaseSQL = declarative_base()
 
 
 def get_db():
-    try:
-        db = SessionLocal()
+    with SessionLocal() as db:
         yield db
-    finally:
-        db.close()

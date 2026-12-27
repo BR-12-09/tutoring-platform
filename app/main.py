@@ -14,7 +14,6 @@ from app.routers.tutor_profiles import router as tutor_profiles_router
 from app.routers.reviews import router as reviews_router
 from app.routers.timeslots import router as timeslots_router
 from app.routers.search import router as search_router
-from app.services.offer import get_offers_by_department
 from app.database import BaseSQL, engine
 
 def wait_for_db(max_retries: int = 60, delay_sec: float = 1.0):
@@ -35,15 +34,15 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title="SuperProf-like API",
-    description="Minimal MVP: Users, Offers, Bookings",
+    title="Tutoring Platform",
+    description="Courses, local recommendations, time slots, bookings and reviews",
     version="0.0.1",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8080"],
+    allow_origins=["http://localhost:8080", "http://127.0.0.1:8080"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

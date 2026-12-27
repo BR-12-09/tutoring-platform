@@ -1,0 +1,16 @@
+{
+  "student": {"email": "bob.student@example.com", "first_name": "Bob", "last_name": "Martin", "postal_code": "75011"},
+  "tutors": [
+    {"email": "alice.tutor@example.com", "first_name": "Alice", "last_name": "Morel", "postal_code": "75012", "city": "Paris", "bio": "Ingénieure, je propose des exercices appliqués en maths et en programmation.", "years_experience": 4, "languages": ["Français", "Anglais"]},
+    {"email": "noe.tutor@example.com", "first_name": "Noé", "last_name": "Bernard", "postal_code": "78000", "city": "Versailles", "bio": "Je prépare les lycéens au bac et les étudiants aux oraux.", "years_experience": 6, "languages": ["Français", "Anglais"]},
+    {"email": "ines.tutor@example.com", "first_name": "Inès", "last_name": "Garcia", "postal_code": "69003", "city": "Lyon", "bio": "J’adapte les cours aux objectifs de chaque élève.", "years_experience": 5, "languages": ["Français", "Espagnol"]}
+  ],
+  "offers": [
+    {"subject":"Anglais", "teacher":1, "price_hour":22, "description":"Pratique de la conversation et préparation aux entretiens en anglais."},
+    {"subject":"Espagnol", "teacher":2, "price_hour":20, "description":"Prendre la parole au quotidien, de la première conversation au niveau B2."},
+    {"subject":"Mathématiques", "teacher":0, "price_hour":25, "description":"Analyse et algèbre pour le lycée et les deux premières années de licence."},
+    {"subject":"Physique", "teacher":1, "price_hour":28, "description":"Mécanique, électricité et méthodes pour résoudre les exercices du bac."},
+    {"subject":"Python", "teacher":0, "price_hour":30, "description":"Des premières fonctions à l’analyse de données avec pandas et Matplotlib."},
+    {"subject":"SQL", "teacher":0, "price_hour":32, "description":"Écrire des requêtes, combiner des tables et construire des indicateurs."}
+  ]
+}

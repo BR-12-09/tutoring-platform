@@ -29,6 +29,5 @@ class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     first_name: str
     last_name: str
-    email: str
     role: str
     department: str | None = None

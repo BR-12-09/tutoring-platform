@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.database import get_db
 from app.routers.utils import get_user_id
@@ -30,6 +30,16 @@ def create_timeslot(payload: TimeslotIn, db: Session = Depends(get_db), user_id:
 
     if payload.start_utc >= payload.end_utc:
         raise HTTPException(400, "start_utc must be before end_utc")
+
+    if payload.start_utc <= datetime.now(timezone.utc).replace(tzinfo=None):
+        raise HTTPException(400, "Choisissez un créneau à venir.")
+    # Serialize schedule edits for the same tutor, even across different offers.
+    db.query(User.id).filter_by(id=me.id).with_for_update().one()
+    overlap = (db.query(Timeslot).join(Offer)
+               .filter(Offer.tutor_id == me.id, Timeslot.start_utc < payload.end_utc,
+                       Timeslot.end_utc > payload.start_utc).first())
+    if overlap:
+        raise HTTPException(409, "Un autre cours occupe déjà cet horaire.")
 
     t = Timeslot(
         offer_id=offer.id,
