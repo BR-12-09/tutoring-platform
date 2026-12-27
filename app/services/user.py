@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User as ModelsUser
 from app.serializers.user import User as SerializersUser
 from app.exceptions.user import UserNotFound, UserAlreadyExists
-from app.services.geo_service import postal_code_to_department  # ← AJOUT
+from app.services.geo_service import postal_code_to_department
 
 def get_all_users(db: Session, skip: int = 0, limit: int = 10) -> list[ModelsUser]:
     records = db.query(ModelsUser).offset(skip).limit(limit).all()
@@ -27,7 +27,6 @@ def update_user(user_id: str, db: Session, user: SerializersUser) -> ModelsUser:
     db_user = get_user_by_id(user_id=user_id, db=db)
     payload = user.model_dump(exclude_unset=True)
     
-    # ← AJOUT: Recalculer le département si postal_code change
     if 'postal_code' in payload and payload['postal_code']:
         payload['department'] = postal_code_to_department(payload['postal_code'])
     
